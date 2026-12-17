@@ -1,2 +1,19 @@
 # servix-api
 Servix é um sistema de gestão de serviços que centraliza o gerenciamento de clientes, orçamentos e ordens de serviço, além de oferecer controle financeiro de receitas, despesas e movimentações monetárias, proporcionando mais organização, eficiência e controle operacional.
+
+## Configuração do banco de dados
+
+Configure estas variáveis no ambiente de execução. No Render, use o host interno do PostgreSQL quando o banco e o serviço web estiverem na mesma região:
+
+| Variável | Descrição | Padrão local |
+| --- | --- | --- |
+| `DB_HOST` | Host do PostgreSQL | `localhost` |
+| `DB_PORT` | Porta do PostgreSQL | `5432` |
+| `DB_NAME` | Nome do banco | `servix` |
+| `DB_USER` | Usuário do banco | `postgres` |
+| `DB_PASSWORD` | Senha do banco | (vazia) |
+| `DB_SSLMODE` | Modo SSL do PostgreSQL | `disable` |
+
+No Render, defina os valores conforme as informações de conexão do PostgreSQL. Use `DB_SSLMODE=require` quando a conexão escolhida exigir SSL. O Render define `PORT` automaticamente; a aplicação usa essa porta e assume `8080` localmente.
+
+Opcionalmente, é possível substituir a configuração de conexão com as variáveis padrão do Spring Boot `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`. A URL deve estar no formato JDBC, por exemplo `jdbc:postgresql://host:5432/banco?sslmode=require`.

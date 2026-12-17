@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: api
+  sql:
+    init:
+      mode: always
+  datasource:
+    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:servix}?sslmode=${DB_SSLMODE:disable}}"
+    username: "${SPRING_DATASOURCE_USERNAME:${DB_USER:postgres}}"
+    password: "${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:}}"
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+client:
+  buscador-dados-car:
+    url: https://api.anycar.com.br/publico/test-drive
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: PT8H
+
+app:
+  cors:
+    allowed-origin: ${APP_CORS_ALLOWED_ORIGIN:http://localhost:8443}
