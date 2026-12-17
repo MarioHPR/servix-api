@@ -17,3 +17,7 @@ Configure estas variáveis no ambiente de execução. No Render, use o host inte
 No Render, defina os valores conforme as informações de conexão do PostgreSQL. Use `DB_SSLMODE=require` quando a conexão escolhida exigir SSL. O Render define `PORT` automaticamente; a aplicação usa essa porta e assume `8080` localmente.
 
 Opcionalmente, é possível substituir a configuração de conexão com as variáveis padrão do Spring Boot `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`. A URL deve estar no formato JDBC, por exemplo `jdbc:postgresql://host:5432/banco?sslmode=require`.
+
+## Docker e Render
+
+O `Dockerfile` na raiz compila a aplicação com Java 26 e a executa em uma imagem Java menor. No Render, crie o serviço web usando o runtime **Docker** e configure as variáveis de banco acima, além de `JWT_SECRET` e `APP_CORS_ALLOWED_ORIGIN` conforme o ambiente. A porta é lida automaticamente de `PORT`.
