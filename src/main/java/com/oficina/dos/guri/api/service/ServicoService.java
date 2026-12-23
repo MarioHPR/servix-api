@@ -304,9 +304,17 @@ public class ServicoService {
     public void deletarServico(Long idServico) {
         ServicoEntity servicoEntity = servicoRepository.findById(idServico)
                 .orElseThrow(() -> new RuntimeException("Serviço não encontrado com ID: " + idServico));
-        if (!servicoEntity.getIdStatus().equals(statusService.buscarPorCodigo(SituacaoServico.ABERTO.getCodigo()).getId())) {
-            throw new RuntimeException("Serviço não pode ser deletado pois não está em aberto.");
+        boolean ordem = "ORDEM".equals(servicoEntity.getTipoServico());
+        boolean orcamentoAberto = "ORCAMENTO".equals(servicoEntity.getTipoServico())
+                && servicoEntity.getIdStatus().equals(
+                        statusService.buscarPorCodigo(SituacaoServico.ABERTO.getCodigo()).getId());
+        if (!ordem && !orcamentoAberto) {
+            throw new RuntimeException("Somente ordens de serviço ou orçamentos em aberto podem ser excluídos.");
         }
+
+        caixaService.deletarMovimentacoesServico(idServico);
+        agendaServicoService.deletarAgendaServicoPorServico(idServico);
+        itemServicoService.deletarItensServico(idServico);
         servicoRepository.delete(servicoEntity);
     }
 

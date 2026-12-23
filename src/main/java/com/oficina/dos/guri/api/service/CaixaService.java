@@ -42,6 +42,10 @@ public class CaixaService {
         return caixaRepository.somarEntradasPorServico(idServico);
     }
 
+    public void deletarMovimentacoesServico(Long idServico) {
+        caixaRepository.deleteAllByIdServico(idServico);
+    }
+
     public void registrarPagamentoServico(
             Long idServico,
             String formaPagamento,

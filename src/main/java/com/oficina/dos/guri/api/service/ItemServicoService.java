@@ -32,6 +32,10 @@ public class ItemServicoService {
         return itemServicoMapper.toDtoList(itensServico);
     }
 
+    public void deletarItensServico(Long idServico) {
+        itemServicoRepository.deleteAllByIdServico(idServico);
+    }
+
     public void salvarTodosItens(Long idServico, List<ItemServicoRequest> itensServicoRequest) {
         List<ItemServicoEntity> itensServicoEntities = itemServicoMapper.toEntityList(itensServicoRequest);
         itensServicoEntities.forEach(item -> item.setIdServico(idServico));

@@ -7,6 +7,7 @@ import com.oficina.dos.guri.api.dto.response.PagamentoServicoResponse;
 import com.oficina.dos.guri.api.dto.response.SaldoPagamentoResponse;
 import com.oficina.dos.guri.api.dto.request.PagamentoServicoRequest;
 import com.oficina.dos.guri.api.dto.response.ServicoResponse;
+import jakarta.validation.Valid;
 import com.oficina.dos.guri.api.service.ServicoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -48,13 +49,16 @@ public class ServicoController {
     }
 
     @PostMapping
-    public ResponseEntity<Long> criarServico(@RequestBody ServicoRequest request) {
+    public ResponseEntity<Long> criarServico(@Valid @RequestBody ServicoRequest request) {
         Long idServico = service.criarServico(request);
         return ResponseEntity.ok(idServico);
     }
 
     @PutMapping("/{idServico}")
-    public ResponseEntity<Void> atualizarServico(@PathVariable Long idServico, @RequestBody ServicoRequest request) {
+    public ResponseEntity<Void> atualizarServico(
+            @PathVariable Long idServico,
+            @Valid @RequestBody ServicoRequest request
+    ) {
         service.atualizarServico(idServico, request);
         return ResponseEntity.noContent().build();
     }

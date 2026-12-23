@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface ItemServicoRepository extends JpaRepository<ItemServicoEntity, Long> {
     List<ItemServicoEntity> findAllByIdServico(Long idServico);
+
+    void deleteAllByIdServico(Long idServico);
 }

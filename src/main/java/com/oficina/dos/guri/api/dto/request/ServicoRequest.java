@@ -3,6 +3,7 @@ package com.oficina.dos.guri.api.dto.request;
 import com.oficina.dos.guri.api.dto.Cliente;
 import com.oficina.dos.guri.api.dto.StatusDTO;
 import com.oficina.dos.guri.api.dto.response.VeiculoResponse;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -21,6 +22,7 @@ public class ServicoRequest {
     private LocalDateTime dataOrdem;
     private LocalDateTime dataOrcamento;
     private LocalDateTime dataFinalizado;
+    @Size(max = 255)
     private String observacao;
     private List<ItemServicoRequest> itensServico;
     private List<Long> custosMaoDeObraIds;

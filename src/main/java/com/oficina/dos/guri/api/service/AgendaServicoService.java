@@ -29,6 +29,11 @@ public class AgendaServicoService {
         agendaServicoRepository.deleteById(id);
     }
 
+    public void deletarAgendaServicoPorServico(Long idServico) {
+        agendaServicoRepository.findByIdServico(idServico)
+                .ifPresent(agendaServicoRepository::delete);
+    }
+
     public void atualizarStatusAgendaServico(Long idServico, boolean flgFinalizado) {
         AgendaServicosEntity agendaServico = buscarPorIdServico(idServico);
         agendaServico.setFlgFinalizado(flgFinalizado);

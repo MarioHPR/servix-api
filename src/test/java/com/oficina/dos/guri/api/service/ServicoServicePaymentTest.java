@@ -127,6 +127,21 @@ class ServicoServicePaymentTest {
     }
 
     @Test
+    void deletingOrderAlsoDeletesItsPaymentsScheduleAndItemsRegardlessOfStatus() {
+        ServicoEntity servico = servico();
+        servico.setTipoServico("ORDEM");
+        servico.setIdStatus(3L);
+        when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
+
+        service.deletarServico(1L);
+
+        verify(caixaService).deletarMovimentacoesServico(1L);
+        verify(agendaServicoService).deletarAgendaServicoPorServico(1L);
+        verify(itemServicoService).deletarItensServico(1L);
+        verify(servicoRepository).delete(servico);
+    }
+
+    @Test
     void earlyCompletionMovesOrderDateToCompletionDate() {
         ServicoEntity servico = servico();
         servico.setDataOrdem(LocalDateTime.now().plusDays(1));
