@@ -29,8 +29,14 @@ public class ClienteEntity {
     @Column(name = "celular", nullable = false, length = 20)
     private String celular;
 
-    @Column(name = "cpf", length = 14)
-    private String cpf;
+    @Column(name = "cpf_cnpj", length = 14)
+    private String cpfCnpj;
+
+    @Column(name = "email", length = 100)
+    private String email;
+
+    @Column(name = "cep", length = 8)
+    private String cep;
 
     @Column(name = "cidade", length = 100)
     private String cidade;

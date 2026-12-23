@@ -4,6 +4,7 @@ import com.oficina.dos.guri.api.dto.Cliente;
 import com.oficina.dos.guri.api.dto.request.VeiculoRequest;
 import com.oficina.dos.guri.api.dto.response.VeiculoResponse;
 import com.oficina.dos.guri.api.service.ClienteService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,13 +29,13 @@ public class ClienteController {
     }
 
     @PostMapping
-    public ResponseEntity<Cliente> salvarCliente(@RequestBody Cliente cliente) {
+    public ResponseEntity<Cliente> salvarCliente(@Valid @RequestBody Cliente cliente) {
         Cliente clienteSalvo = clienteService.salvarCliente(cliente);
         return ResponseEntity.ok(clienteSalvo);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Cliente> atualizarCliente(@PathVariable Long id, @RequestBody Cliente cliente) {
+    public ResponseEntity<Cliente> atualizarCliente(@PathVariable Long id, @Valid @RequestBody Cliente cliente) {
         Cliente clienteAtualizado = clienteService.atualizarCliente(id, cliente);
         return ResponseEntity.ok(clienteAtualizado);
     }
