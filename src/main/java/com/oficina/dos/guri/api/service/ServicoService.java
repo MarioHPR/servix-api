@@ -202,9 +202,10 @@ public class ServicoService {
             case "FINALIZADO_N_PAGO" -> SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo();
             default -> codigoStatus;
         };
+        boolean pagoSemEntrega = SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo().equals(codigoNormalizado);
 
         PagamentoServicoResponse resultadoPagamento = null;
-        if (SituacaoServico.PAGO.getCodigo().equals(codigoNormalizado)) {
+        if (SituacaoServico.PAGO.getCodigo().equals(codigoNormalizado) || pagoSemEntrega) {
             if (pagamento == null || pagamento.getValorRecebido() == null) {
                 throw new IllegalArgumentException("Informe um valor recebido maior que zero.");
             }
@@ -235,8 +236,11 @@ public class ServicoService {
             BigDecimal valorAplicado = valorRecebido.min(saldoDevedor);
             BigDecimal troco = valorRecebido.subtract(valorAplicado);
             saldoDevedor = saldoDevedor.subtract(valorAplicado);
+            String statusPago = pagoSemEntrega
+                    ? SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo()
+                    : SituacaoServico.PAGO.getCodigo();
             codigoNormalizado = saldoDevedor.compareTo(BigDecimal.ZERO) == 0
-                    ? SituacaoServico.PAGO.getCodigo()
+                    ? statusPago
                     : SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo();
 
             caixaService.registrarPagamentoServico(
@@ -261,6 +265,7 @@ public class ServicoService {
 
         ajustarSituacaoServico(codigoNormalizado, servicoEntity);
         if (codigoNormalizado.equals(SituacaoServico.PAGO.getCodigo())
+                || codigoNormalizado.equals(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo())
                 || codigoNormalizado.equals(SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo())) {
             agendaServicoService.atualizarStatusAgendaServico(idServico, true);
         }
@@ -271,6 +276,7 @@ public class ServicoService {
             servicoEntity.setTipoServico("ORDEM");
         }
         if (codigoNormalizado.equals(SituacaoServico.PAGO.getCodigo())
+                || codigoNormalizado.equals(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo())
                 || codigoNormalizado.equals(SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo())) {
             LocalDateTime dataFinalizado = servicoEntity.getDataFinalizado() == null
                     ? dataPagamento

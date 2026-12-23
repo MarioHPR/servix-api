@@ -21,7 +21,7 @@ public class VeiculoEntity {
     @Column(name = "client_id", nullable = false)
     private Long clientId;
 
-    @Column(name = "placa", nullable = false, length = 10, unique = true)
+    @Column(name = "placa", nullable = true, length = 10, unique = true)
     private String placa;
 
     @Column(name = "marca", nullable = false, length = 100)

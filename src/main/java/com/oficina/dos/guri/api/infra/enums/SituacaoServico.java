@@ -6,7 +6,8 @@ public enum SituacaoServico {
     AGUARD_PECAS("AGUARD_PECAS", "Aguardando peças"),
     CANCELADO("CANCELADO", "Serviço cancelado"),
     AGUARDANDO_PAGAMENTO("AGUARDANDO_PAGAMENTO", "Serviço concluído, aguardando pagamento"),
-    PAGO("PAGO", "Serviço concluído e pago");
+    PAGO("PAGO", "Serviço concluído e pago"),
+    PAGO_NAO_ENTREGUE("PAGO_NAO_ENTREGUE", "Pago e não entregue");
 
     private final String codigo;
     private final String descricao;

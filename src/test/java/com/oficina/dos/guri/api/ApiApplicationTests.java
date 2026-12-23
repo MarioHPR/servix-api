@@ -43,6 +43,12 @@ class ApiApplicationTests {
 	}
 
 	@Test
+	void initializesStatusPaidNotDelivered() {
+		assertTrue(statusRepository.findByCodigo(
+				SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo()).isPresent());
+	}
+
+	@Test
 	void calculatesPaidServiceValueFromCashEntries() {
 		assertNotNull(caixaRepository.somarEntradasPorServico(-1L));
 	}

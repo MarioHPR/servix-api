@@ -111,6 +111,22 @@ class ServicoServicePaymentTest {
     }
 
     @Test
+    void fullPaymentCanLeaveServicePaidAndNotDelivered() {
+        ServicoEntity servico = servico();
+        when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
+        when(itemServicoService.buscarItensServico(1L)).thenReturn(List.of());
+        when(caixaService.buscarValorPagoServico(1L)).thenReturn(BigDecimal.ZERO);
+        when(statusService.buscarPorCodigo(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo()))
+                .thenReturn(status(4L, SituacaoServico.PAGO_NAO_ENTREGUE));
+
+        PagamentoServicoResponse result = service.atualizarStatusServico(
+                1L, "PAGO_NAO_ENTREGUE", pagamento("PIX", "100.00"));
+
+        assertEquals(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo(), result.getStatusCodigo());
+        assertEquals(4L, servico.getIdStatus());
+    }
+
+    @Test
     void earlyCompletionMovesOrderDateToCompletionDate() {
         ServicoEntity servico = servico();
         servico.setDataOrdem(LocalDateTime.now().plusDays(1));
