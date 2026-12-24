@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 public class CaixaResponse {
+    private Long id;
     private BigDecimal valor;
     private String descricao;
     private LocalDateTime data;

@@ -2,18 +2,22 @@ package com.oficina.dos.guri.api.service;
 
 import com.oficina.dos.guri.api.dto.request.CaixaRequest;
 import com.oficina.dos.guri.api.dto.response.CaixaResponse;
+import com.oficina.dos.guri.api.infra.enums.SituacaoServico;
 import com.oficina.dos.guri.api.infra.mappers.CaixaMapper;
 import com.oficina.dos.guri.api.model.CaixaEntity;
+import com.oficina.dos.guri.api.model.ServicoEntity;
 import com.oficina.dos.guri.api.repository.CaixaRepository;
+import com.oficina.dos.guri.api.repository.ServicoRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.criteria.Predicate;
-import java.text.NumberFormat;
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,11 +29,17 @@ public class CaixaService {
 
     private final CaixaRepository caixaRepository;
     private final CaixaMapper caixaMapper;
+    private final ServicoRepository servicoRepository;
+    private final ItemServicoService itemServicoService;
+    private final StatusService statusService;
 
+    @Transactional
     public void deleteCaixa(Long id) {
         CaixaEntity entity = caixaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Movimentação não encontrada com ID: " + id));
+        Long idServico = entity.getIdServico();
         caixaRepository.delete(entity);
+        recalcularStatusPagamentoServico(idServico);
     }
 
     public Long inserirMovimentacaoCaixa(CaixaRequest request) {
@@ -39,6 +49,10 @@ public class CaixaService {
     }
 
     public BigDecimal buscarValorPagoServico(Long idServico) {
+        return caixaRepository.somarValoresPagosPorServico(idServico);
+    }
+
+    public BigDecimal buscarValorMaoDeObraPago(Long idServico) {
         return caixaRepository.somarEntradasPorServico(idServico);
     }
 
@@ -46,38 +60,62 @@ public class CaixaService {
         caixaRepository.deleteAllByIdServico(idServico);
     }
 
+    @Transactional
     public void registrarPagamentoServico(
             Long idServico,
             String formaPagamento,
             BigDecimal valorRecebido,
             BigDecimal valorAplicado,
+            BigDecimal valorMaoDeObraAplicado,
+            BigDecimal valorPecasAplicado,
             BigDecimal troco,
             LocalDateTime data
     ) {
         if (idServico == null) {
             throw new IllegalArgumentException("O serviço da entrada não foi informado.");
         }
-        CaixaEntity entrada = new CaixaEntity();
-        entrada.setIdServico(idServico);
-        entrada.setDataMovimentacao(data != null ? data : LocalDateTime.now());
-        entrada.setValor(valorAplicado);
+        if (valorAplicado == null || valorMaoDeObraAplicado == null || valorPecasAplicado == null
+                || valorMaoDeObraAplicado.add(valorPecasAplicado).compareTo(valorAplicado) != 0) {
+            throw new IllegalArgumentException("A divisão entre mão de obra e peças é inválida.");
+        }
         String formaFormatada = formaPagamento.equals("DINHEIRO") ? "Dinheiro" : "PIX";
         NumberFormat currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
-        entrada.setDescricao("Pagamento OS #" + idServico
+        String detalhesPagamento = "Pagamento OS #" + idServico
                 + " | " + formaFormatada
                 + " | Recebido: " + currency.format(valorRecebido)
-                + " | Troco: " + currency.format(troco));
-        entrada.setTipoMovimentacao("ENTRADA");
-        caixaRepository.save(entrada);
+                + " | Troco: " + currency.format(troco);
+        LocalDateTime dataMovimentacao = data != null ? data : LocalDateTime.now();
+
+        if (valorMaoDeObraAplicado.compareTo(BigDecimal.ZERO) > 0) {
+            CaixaEntity entrada = new CaixaEntity();
+            entrada.setIdServico(idServico);
+            entrada.setDataMovimentacao(dataMovimentacao);
+            entrada.setValor(valorMaoDeObraAplicado);
+            entrada.setDescricao("Mão de obra OS #" + idServico + " | " + detalhesPagamento);
+            entrada.setTipoMovimentacao("ENTRADA");
+            caixaRepository.save(entrada);
+        }
+        if (valorPecasAplicado.compareTo(BigDecimal.ZERO) > 0) {
+            CaixaEntity repasse = new CaixaEntity();
+            repasse.setIdServico(idServico);
+            repasse.setDataMovimentacao(dataMovimentacao);
+            repasse.setValor(valorPecasAplicado);
+            repasse.setDescricao("Repasse fornecedor OS #" + idServico + " | " + detalhesPagamento);
+            repasse.setTipoMovimentacao("REPASSE_FORNECEDOR");
+            caixaRepository.save(repasse);
+        }
     }
 
+    @Transactional
     public void atualizarMovimentacaoCaixa(Long id, CaixaRequest request) {
         CaixaEntity existente = caixaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Movimentação não encontrada com ID: " + id));
         validarMovimentacao(request);
         CaixaEntity atualizado = caixaMapper.toEntity(request);
         atualizado.setId(existente.getId());
+        atualizado.setIdServico(existente.getIdServico());
         caixaRepository.save(atualizado);
+        recalcularStatusPagamentoServico(existente.getIdServico());
     }
 
     private void validarMovimentacao(CaixaRequest request) {
@@ -89,8 +127,11 @@ public class CaixaService {
         }
         if (request.getTipoMovimentacao() == null
                 || (!request.getTipoMovimentacao().equalsIgnoreCase("ENTRADA")
-                    && !request.getTipoMovimentacao().equalsIgnoreCase("SAIDA"))) {
-            throw new IllegalArgumentException("Tipo de movimentação inválido. Use ENTRADA ou SAIDA.");
+                    && !request.getTipoMovimentacao().equalsIgnoreCase("SAIDA")
+                    && !request.getTipoMovimentacao().equalsIgnoreCase("REPASSE_FORNECEDOR"))) {
+            throw new IllegalArgumentException(
+                    "Tipo de movimentação inválido. Use ENTRADA, SAIDA ou REPASSE_FORNECEDOR."
+            );
         }
         if (request.getDescricao() == null || request.getDescricao().isBlank()) {
             throw new IllegalArgumentException("A descrição da movimentação é obrigatória.");
@@ -99,6 +140,38 @@ public class CaixaService {
         request.setTipoMovimentacao(request.getTipoMovimentacao().trim().toUpperCase());
         if (request.getData() == null) {
             throw new IllegalArgumentException("A data da movimentação é obrigatória.");
+        }
+    }
+
+    private void recalcularStatusPagamentoServico(Long idServico) {
+        if (idServico == null) return;
+        ServicoEntity servico = servicoRepository.findById(idServico).orElse(null);
+        if (servico == null) return;
+
+        String statusAtual = statusService.buscarPorId(servico.getIdStatus()).getCodigo();
+        if (!statusAtual.equals(SituacaoServico.PAGO.getCodigo())
+                && !statusAtual.equals(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo())
+                && !statusAtual.equals(SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo())) {
+            return;
+        }
+
+        BigDecimal valorTotal = ServicoFinanceiro.valorTotal(
+                servico,
+                itemServicoService.buscarItensServico(idServico)
+        );
+        BigDecimal valorPago = buscarValorPagoServico(idServico);
+        String statusCalculado;
+        if (valorPago.compareTo(valorTotal) >= 0) {
+            statusCalculado = statusAtual.equals(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo())
+                    ? SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo()
+                    : SituacaoServico.PAGO.getCodigo();
+        } else {
+            statusCalculado = SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo();
+        }
+
+        if (!statusCalculado.equals(statusAtual)) {
+            servico.setIdStatus(statusService.buscarPorCodigo(statusCalculado).getId());
+            servicoRepository.save(servico);
         }
     }
 

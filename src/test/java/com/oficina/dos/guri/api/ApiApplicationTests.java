@@ -76,6 +76,6 @@ class ApiApplicationTests {
 				PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "dataMovimentacao")));
 
 		assertTrue(result.getContent().stream()
-				.anyMatch(item -> "Teste de filtro".equals(item.getDescricao())));
+				.anyMatch(item -> item.getId() != null && "Teste de filtro".equals(item.getDescricao())));
 	}
 }

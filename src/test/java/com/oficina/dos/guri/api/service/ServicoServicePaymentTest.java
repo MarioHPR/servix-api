@@ -1,6 +1,7 @@
 package com.oficina.dos.guri.api.service;
 
 import com.oficina.dos.guri.api.dto.request.PagamentoServicoRequest;
+import com.oficina.dos.guri.api.dto.response.ItensServicoResponse;
 import com.oficina.dos.guri.api.dto.response.PagamentoServicoResponse;
 import com.oficina.dos.guri.api.infra.enums.SituacaoServico;
 import com.oficina.dos.guri.api.infra.mappers.ServicoMapper;
@@ -64,6 +65,7 @@ class ServicoServicePaymentTest {
         when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
         when(itemServicoService.buscarItensServico(1L)).thenReturn(List.of());
         when(caixaService.buscarValorPagoServico(1L)).thenReturn(BigDecimal.ZERO);
+        when(caixaService.buscarValorMaoDeObraPago(1L)).thenReturn(BigDecimal.ZERO);
         when(statusService.buscarPorCodigo(SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo()))
                 .thenReturn(status(2L, SituacaoServico.AGUARDANDO_PAGAMENTO));
 
@@ -79,6 +81,8 @@ class ServicoServicePaymentTest {
                 eq("PIX"),
                 eq(new BigDecimal("40.00")),
                 eq(new BigDecimal("40.00")),
+                eq(new BigDecimal("40.00")),
+                eq(new BigDecimal("0.00")),
                 eq(new BigDecimal("0.00")),
                 any()
         );
@@ -90,6 +94,7 @@ class ServicoServicePaymentTest {
         when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
         when(itemServicoService.buscarItensServico(1L)).thenReturn(List.of());
         when(caixaService.buscarValorPagoServico(1L)).thenReturn(new BigDecimal("40.00"));
+        when(caixaService.buscarValorMaoDeObraPago(1L)).thenReturn(new BigDecimal("40.00"));
         when(statusService.buscarPorCodigo(SituacaoServico.PAGO.getCodigo()))
                 .thenReturn(status(3L, SituacaoServico.PAGO));
 
@@ -105,6 +110,8 @@ class ServicoServicePaymentTest {
                 eq("DINHEIRO"),
                 eq(new BigDecimal("70.00")),
                 eq(new BigDecimal("60.00")),
+                eq(new BigDecimal("60.00")),
+                eq(new BigDecimal("0.00")),
                 eq(new BigDecimal("10.00")),
                 any()
         );
@@ -116,6 +123,7 @@ class ServicoServicePaymentTest {
         when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
         when(itemServicoService.buscarItensServico(1L)).thenReturn(List.of());
         when(caixaService.buscarValorPagoServico(1L)).thenReturn(BigDecimal.ZERO);
+        when(caixaService.buscarValorMaoDeObraPago(1L)).thenReturn(BigDecimal.ZERO);
         when(statusService.buscarPorCodigo(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo()))
                 .thenReturn(status(4L, SituacaoServico.PAGO_NAO_ENTREGUE));
 
@@ -124,6 +132,35 @@ class ServicoServicePaymentTest {
 
         assertEquals(SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo(), result.getStatusCodigo());
         assertEquals(4L, servico.getIdStatus());
+    }
+
+    @Test
+    void partialPaymentRecordsLaborFirstAndPassesRemainingPartsToSupplier() {
+        ServicoEntity servico = servico();
+        ItensServicoResponse item = new ItensServicoResponse();
+        item.setDescricao("Filtro");
+        item.setValorTotal(new BigDecimal("80.00"));
+        when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
+        when(itemServicoService.buscarItensServico(1L)).thenReturn(List.of(item));
+        when(caixaService.buscarValorPagoServico(1L)).thenReturn(BigDecimal.ZERO);
+        when(caixaService.buscarValorMaoDeObraPago(1L)).thenReturn(BigDecimal.ZERO);
+        when(statusService.buscarPorCodigo(SituacaoServico.AGUARDANDO_PAGAMENTO.getCodigo()))
+                .thenReturn(status(2L, SituacaoServico.AGUARDANDO_PAGAMENTO));
+
+        PagamentoServicoResponse result = service.atualizarStatusServico(
+                1L, "PAGO", pagamento("PIX", "130.00"));
+
+        assertEquals(new BigDecimal("50.00"), result.getSaldoDevedor());
+        verify(caixaService).registrarPagamentoServico(
+                eq(1L),
+                eq("PIX"),
+                eq(new BigDecimal("130.00")),
+                eq(new BigDecimal("130.00")),
+                eq(new BigDecimal("100.00")),
+                eq(new BigDecimal("30.00")),
+                eq(new BigDecimal("0.00")),
+                any()
+        );
     }
 
     @Test
@@ -148,6 +185,7 @@ class ServicoServicePaymentTest {
         when(servicoRepository.findById(1L)).thenReturn(Optional.of(servico));
         when(itemServicoService.buscarItensServico(1L)).thenReturn(List.of());
         when(caixaService.buscarValorPagoServico(1L)).thenReturn(BigDecimal.ZERO);
+        when(caixaService.buscarValorMaoDeObraPago(1L)).thenReturn(BigDecimal.ZERO);
         when(statusService.buscarPorCodigo(SituacaoServico.PAGO.getCodigo()))
                 .thenReturn(status(3L, SituacaoServico.PAGO));
 

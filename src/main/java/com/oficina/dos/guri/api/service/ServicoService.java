@@ -32,8 +32,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,7 +39,6 @@ import java.util.stream.Collectors;
 public class ServicoService {
     private static final String LABOR_ITEM_PREFIX = " [[MO:";
     private static final String LABOR_OBSERVATION_SEPARATOR = " — ";
-    private static final Pattern LABOR_ITEM_SUFFIX = Pattern.compile(" \\[\\[MO:(\\d+)]]$");
 
     private final ServicoRepository servicoRepository;
     private final ServicoMapper servicoMapper;
@@ -141,15 +138,13 @@ public class ServicoService {
                 .orElseThrow(() -> new RuntimeException("Serviço não encontrado com ID: " + idServico));
         List<ItensServicoResponse> itensExistentes = itemServicoService.buscarItensServico(idServico);
         List<ItensServicoResponse> maoDeObraExistente = itensExistentes.stream()
-                .filter(item -> extrairIdMaoDeObra(item.getDescricao()) != null)
+                .filter(item -> ServicoFinanceiro.isItemMaoDeObra(item.getDescricao()))
                 .toList();
         List<CustoServicoEntity> custosSelecionados = request.getCustosMaoDeObraIds() == null
                 ? List.of()
                 : buscarCustosMaoDeObra(request.getCustosMaoDeObraIds());
         if (request.getCustosMaoDeObraIds() != null) {
-            BigDecimal valorAtual = servicoEntity.getValorMaoDeObra() == null
-                    ? BigDecimal.ZERO
-                    : BigDecimal.valueOf(servicoEntity.getValorMaoDeObra());
+            BigDecimal valorAtual = ServicoFinanceiro.valorMaoDeObra(servicoEntity);
             BigDecimal valorMaoDeObraSalvo = maoDeObraExistente.stream()
                     .map(ItensServicoResponse::getValorUnidade)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -235,6 +230,11 @@ public class ServicoService {
 
             BigDecimal valorAplicado = valorRecebido.min(saldoDevedor);
             BigDecimal troco = valorRecebido.subtract(valorAplicado);
+            BigDecimal valorMaoDeObraPago = caixaService.buscarValorMaoDeObraPago(idServico);
+            ServicoFinanceiro.PagamentoDistribuido distribuicao = ServicoFinanceiro.distribuirPagamento(
+                    valorAplicado,
+                    ServicoFinanceiro.valorMaoDeObra(servicoEntity).subtract(valorMaoDeObraPago)
+            );
             saldoDevedor = saldoDevedor.subtract(valorAplicado);
             String statusPago = pagoSemEntrega
                     ? SituacaoServico.PAGO_NAO_ENTREGUE.getCodigo()
@@ -248,6 +248,8 @@ public class ServicoService {
                     formaPagamento,
                     valorRecebido,
                     valorAplicado,
+                    distribuicao.maoDeObra(),
+                    distribuicao.pecas(),
                     troco,
                     dataPagamento
             );
@@ -324,15 +326,10 @@ public class ServicoService {
     }
 
     private BigDecimal calcularValorTotalServico(Long idServico, ServicoEntity servicoEntity) {
-        BigDecimal valorMaoDeObra = servicoEntity.getValorMaoDeObra() == null
-                ? BigDecimal.ZERO
-                : BigDecimal.valueOf(servicoEntity.getValorMaoDeObra());
-        BigDecimal valorItens = itemServicoService.buscarItensServico(idServico).stream()
-                .filter(item -> extrairIdMaoDeObra(item.getDescricao()) == null)
-                .map(ItensServicoResponse::getValorTotal)
-                .filter(valor -> valor != null)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return valorMaoDeObra.add(valorItens);
+        return ServicoFinanceiro.valorTotal(
+                servicoEntity,
+                itemServicoService.buscarItensServico(idServico)
+        );
     }
 
     private ServicoResponse toResponse(ServicoEntity entity) {
@@ -342,10 +339,10 @@ public class ServicoService {
         response.setStatus(statusService.buscarPorId(entity.getIdStatus()));
         List<ItensServicoResponse> itensServico = itemServicoService.buscarItensServico(entity.getId());
         response.setItensServico(itensServico.stream()
-                .filter(item -> extrairIdMaoDeObra(item.getDescricao()) == null)
+                .filter(item -> !ServicoFinanceiro.isItemMaoDeObra(item.getDescricao()))
                 .toList());
         response.setCustosMaoDeObra(itensServico.stream()
-                .filter(item -> extrairIdMaoDeObra(item.getDescricao()) != null)
+                .filter(item -> ServicoFinanceiro.isItemMaoDeObra(item.getDescricao()))
                 .map(this::converterParaCustoServico)
                 .toList());
         return response;
@@ -451,12 +448,13 @@ public class ServicoService {
     }
 
     private CustoServicoResponse converterParaCustoServico(ItensServicoResponse item) {
-        Matcher matcher = LABOR_ITEM_SUFFIX.matcher(item.getDescricao());
-        if (!matcher.find()) {
+        ServicoFinanceiro.ItemMaoDeObra laborItem =
+                ServicoFinanceiro.parseItemMaoDeObra(item.getDescricao());
+        if (laborItem == null) {
             throw new IllegalArgumentException("Item de mão de obra armazenado com identificador inválido.");
         }
-        Long id = Long.valueOf(matcher.group(1));
-        String descricao = item.getDescricao().substring(0, matcher.start()).trim();
+        Long id = laborItem.idCusto();
+        String descricao = laborItem.descricao();
         int separadorObservacao = descricao.lastIndexOf(LABOR_OBSERVATION_SEPARATOR);
 
         CustoServicoResponse response = new CustoServicoResponse();
@@ -471,11 +469,4 @@ public class ServicoService {
         return response;
     }
 
-    private Long extrairIdMaoDeObra(String descricao) {
-        if (descricao == null) {
-            return null;
-        }
-        Matcher matcher = LABOR_ITEM_SUFFIX.matcher(descricao);
-        return matcher.find() ? Long.valueOf(matcher.group(1)) : null;
-    }
 }

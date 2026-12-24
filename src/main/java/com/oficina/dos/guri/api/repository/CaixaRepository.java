@@ -23,6 +23,19 @@ public interface CaixaRepository extends JpaRepository<CaixaEntity, Long>, JpaSp
             """)
     BigDecimal somarEntradasPorServico(@Param("idServico") Long idServico);
 
+    @Query("""
+            SELECT COALESCE(SUM(c.valor), 0)
+            FROM CaixaEntity c
+            WHERE c.idServico = :idServico
+              AND c.tipoMovimentacao IN ('ENTRADA', 'REPASSE_FORNECEDOR')
+            """)
+    BigDecimal somarValoresPagosPorServico(@Param("idServico") Long idServico);
+
+    List<CaixaEntity> findAllByIdServicoAndTipoMovimentacaoOrderByDataMovimentacaoAscIdAsc(
+            Long idServico,
+            String tipoMovimentacao
+    );
+
     void deleteAllByIdServico(Long idServico);
 
     @Query("""
