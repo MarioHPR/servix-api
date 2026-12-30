@@ -28,7 +28,7 @@ management:
 client:
   buscador-dados-car:
     url: https://api.anycar.com.br/publico/test-drive
-    token: ${BUSCADOR_DADOS_CAR_TOKEN}
+    token: pf_live_cDaCSSzs6j2yFAjGCgjdhpyRiqV3kMkc
 
 security:
   jwt:
