@@ -18,8 +18,12 @@ No Render, defina os valores conforme as informações de conexão do PostgreSQL
 
 Opcionalmente, é possível substituir a configuração de conexão com as variáveis padrão do Spring Boot `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`. A URL deve estar no formato JDBC, por exemplo `jdbc:postgresql://host:5432/banco?sslmode=require`.
 
-Para manter o serviço ativo, configure `APP_KEEP_ALIVE_URL` com o endereço público do endpoint de verificação, por exemplo `https://servix-api-en0u.onrender.com/ping`. Em ambiente local, o padrão mantém a chamada interna em `http://localhost:8080/ping`.
+Para manter o serviço ativo, configure `APP_KEEP_ALIVE_URL` com o endereço público do endpoint de verificação, por exemplo `https://servix-api-en0u.onrender.com/ping`. Em ambiente local, o padrão mantém a chamada interna em `http://servix-api-en0u.onrender.com/ping`.
+
+## Consulta de placas
+
+Configure o token inicial da API externa em `client.buscador-dados-car.token` no `application.yaml` ou pela variável `BUSCADOR_DADOS_CAR_TOKEN`. A aplicação reutiliza esse token em memória; se a consulta falhar, solicita uma nova chave com a placa, atualiza o token em memória e repete a consulta uma vez.
 
 ## Docker e Render
 
-O `Dockerfile` na raiz compila a aplicação com Java 26 e a executa em uma imagem Java menor. No Render, crie o serviço web usando o runtime **Docker** e configure as variáveis de banco acima, além de `JWT_SECRET` e `APP_CORS_ALLOWED_ORIGIN` conforme o ambiente. A porta é lida automaticamente de `PORT`.
+O `Dockerfile` na raiz compila a aplicação com Java 26 e a executa em uma imagem Java menor. No Render, crie o serviço web usando o runtime **Docker** e configure as variáveis de banco acima, além de `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGIN` e `BUSCADOR_DADOS_CAR_TOKEN` conforme o ambiente. A porta é lida automaticamente de `PORT`.
