@@ -25,6 +25,11 @@ public class AuthController {
         return authService.login(request);
     }
 
+    @PostMapping("/revalidate")
+    public LoginResponse revalidate(@RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, String>> handleBadCredentials() {
         return ResponseEntity.status(401)

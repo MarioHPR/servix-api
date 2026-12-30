@@ -37,3 +37,5 @@ security:
 app:
   cors:
     allowed-origin: ${APP_CORS_ALLOWED_ORIGIN:http://localhost:8443}
+  keep-alive:
+    url: https://servix-api-en0u.onrender.com/ping
