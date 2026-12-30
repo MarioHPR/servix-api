@@ -1,11 +1,12 @@
 package com.oficina.dos.guri.api.service;
 
 import com.oficina.dos.guri.api.dto.PlacaDto;
+import com.oficina.dos.guri.api.infra.client.BuscadorDadosCarClient;
+import com.oficina.dos.guri.api.infra.client.BuscadorDadosCarRestClient;
+import com.oficina.dos.guri.api.infra.client.BuscadorDadosCarUrl2Client;
 import com.oficina.dos.guri.api.infra.client.response.DadosCarro;
 import com.oficina.dos.guri.api.infra.client.response.DescricaoCarro;
 import com.oficina.dos.guri.api.infra.client.response.PlacaChave;
-import com.oficina.dos.guri.api.infra.client.BuscadorDadosCarClient;
-import com.oficina.dos.guri.api.infra.client.BuscadorDadosCarRestClient;
 import feign.FeignException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -20,54 +21,58 @@ public class BuscadorDadosCarroService {
 
     private final BuscadorDadosCarClient buscadorDadosCarroClient;
     private final BuscadorDadosCarRestClient buscadorDadosCarRestClient;
-    private volatile String tokenAtual;
+    private final BuscadorDadosCarUrl2Client buscadorDadosCarUrl2Client;
+    private final String buscadorDadosCarToken;
 
     public BuscadorDadosCarroService(
             BuscadorDadosCarClient buscadorDadosCarroClient,
             BuscadorDadosCarRestClient buscadorDadosCarRestClient,
-            @Value("${client.buscador-dados-car.token:}") String tokenInicial
+            BuscadorDadosCarUrl2Client buscadorDadosCarUrl2Client,
+            @Value("${client.buscador-dados-car.token:}") String buscadorDadosCarToken
     ) {
         this.buscadorDadosCarroClient = buscadorDadosCarroClient;
         this.buscadorDadosCarRestClient = buscadorDadosCarRestClient;
-        this.tokenAtual = tokenInicial;
+        this.buscadorDadosCarUrl2Client = buscadorDadosCarUrl2Client;
+        this.buscadorDadosCarToken = buscadorDadosCarToken;
     }
 
     public DescricaoCarro buscarDadosCarroPorPlaca(String placa) {
         PlacaDto placaDto = criarPlacaDto(placa);
-        String tokenTentado = tokenAtual;
-
-        if (tokenTentado == null || tokenTentado.isBlank()) {
-            tokenTentado = atualizarToken(placaDto, tokenTentado);
-        }
-
         try {
-            return buscarDadosCarroPorChave(tokenTentado, tokenTentado);
-        } catch (FeignException | ResponseStatusException exception) {
-            String tokenAtualizado = atualizarToken(placaDto, tokenTentado);
-            return buscarDadosCarroPorChave(tokenAtualizado, tokenAtualizado);
+            PlacaChave chave = buscadorDadosCarRestClient.buscarDadosCar(placaDto);
+            if (chave == null || !chave.isStatus()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Placa não encontrada");
+            }
+            if (chave.getId() == null || chave.getId().isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "O serviço externo não retornou o identificador do veículo"
+                );
+            }
+            return buscarDadosCarroPorChave(chave.getId());
+        } catch (FeignException | RestClientException | ResponseStatusException exception) {
+            DescricaoCarro descricaoCarro = buscadorDadosCarUrl2Client.buscarDadosCarPorPlaca(
+                    placaDto.getPlaca().replace("-", ""),
+                    buscadorDadosCarToken
+            );
+            if (descricaoCarro == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "O serviço alternativo não retornou os dados do veículo"
+                );
+            }
+            return descricaoCarro;
         }
     }
 
     public DescricaoCarro buscarDadosCarroPorChave(String chave) {
-        String token = tokenAtual;
-        if (token == null || token.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "O token da API externa não está configurado"
-            );
-        }
-        return buscarDadosCarroPorChave(chave, token);
-    }
-
-    private DescricaoCarro buscarDadosCarroPorChave(String chave, String token) {
         try {
             return validarDadosCarro(
-                    buscadorDadosCarRestClient.buscarDadosCarPorChave(chave, token)
+                    buscadorDadosCarRestClient.buscarDadosCarPorChave(chave)
             );
         } catch (RestClientException | ResponseStatusException restClientException) {
             DadosCarro dadosCarro = buscadorDadosCarroClient.buscarDadosCarPorChave(
-                    chave,
-                    "Bearer " + token
+                    chave
             );
             return validarDadosCarro(dadosCarro);
         }
@@ -94,27 +99,5 @@ public class BuscadorDadosCarroService {
         return new PlacaDto(
                 placaSemHifen.substring(0, 3) + "-" + placaSemHifen.substring(3)
         );
-    }
-
-    private synchronized String atualizarToken(PlacaDto placaDto, String tokenQueFalhou) {
-        if (tokenAtual != null
-                && !tokenAtual.isBlank()
-                && !tokenAtual.equals(tokenQueFalhou)) {
-            return tokenAtual;
-        }
-
-        PlacaChave chave = buscadorDadosCarRestClient.buscarDadosCar(placaDto);
-        if (chave == null || !chave.isStatus()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Placa não encontrada");
-        }
-        if (chave.getId() == null || chave.getId().isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "O serviço externo não retornou o identificador do veículo"
-            );
-        }
-
-        tokenAtual = chave.getId();
-        return tokenAtual;
     }
 }

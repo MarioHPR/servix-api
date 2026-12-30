@@ -19,10 +19,9 @@ public class BuscadorDadosCarRestClient {
         this.restClient = RestClient.builder().baseUrl(url).build();
     }
 
-    public DadosCarro buscarDadosCarPorChave(String chave, String token) {
+    public DadosCarro buscarDadosCarPorChave(String chave) {
         return restClient.get()
                 .uri("/{chave}", chave)
-                .headers(headers -> headers.setBearerAuth(token))
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(DadosCarro.class);

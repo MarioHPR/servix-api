@@ -28,6 +28,7 @@ management:
 client:
   buscador-dados-car:
     url: https://api.anycar.com.br/publico/test-drive
+    url2: https://api.placaefipe.com.br/v1/placas
     token: ${BUSCADOR_DADOS_CAR_TOKEN:}
 
 security:
