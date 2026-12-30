@@ -10,6 +10,7 @@ import feign.FeignException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
@@ -59,10 +60,20 @@ public class BuscadorDadosCarroService {
     }
 
     private DescricaoCarro buscarDadosCarroPorChave(String chave, String token) {
-        DadosCarro dadosCarro = buscadorDadosCarroClient.buscarDadosCarPorChave(
-                chave,
-                "Bearer " + token
-        );
+        try {
+            return validarDadosCarro(
+                    buscadorDadosCarRestClient.buscarDadosCarPorChave(chave, token)
+            );
+        } catch (RestClientException | ResponseStatusException restClientException) {
+            DadosCarro dadosCarro = buscadorDadosCarroClient.buscarDadosCarPorChave(
+                    chave,
+                    "Bearer " + token
+            );
+            return validarDadosCarro(dadosCarro);
+        }
+    }
+
+    private DescricaoCarro validarDadosCarro(DadosCarro dadosCarro) {
         if (dadosCarro == null || dadosCarro.getData() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O serviço externo não retornou os dados do veículo");
         }

@@ -18,11 +18,11 @@ No Render, defina os valores conforme as informações de conexão do PostgreSQL
 
 Opcionalmente, é possível substituir a configuração de conexão com as variáveis padrão do Spring Boot `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD`. A URL deve estar no formato JDBC, por exemplo `jdbc:postgresql://host:5432/banco?sslmode=require`.
 
-Para manter o serviço ativo, configure `APP_KEEP_ALIVE_URL` com o endereço público do endpoint de verificação, por exemplo `https://servix-api-en0u.onrender.com/ping`. Em ambiente local, o padrão mantém a chamada interna em `http://servix-api-en0u.onrender.com/ping`.
+Para manter o serviço ativo, configure `APP_KEEP_ALIVE_URL` com o endereço público do endpoint de verificação, por exemplo `http://localhost:8080/ping`. Em ambiente local, o padrão mantém a chamada interna em `http://localhost:8080/ping`.
 
 ## Consulta de placas
 
-Configure o token inicial da API externa em `client.buscador-dados-car.token` no `application.yaml` ou pela variável `BUSCADOR_DADOS_CAR_TOKEN`. A aplicação reutiliza esse token em memória; se a consulta falhar, solicita uma nova chave com a placa, atualiza o token em memória e repete a consulta uma vez.
+Configure o token inicial da API externa pela variável `BUSCADOR_DADOS_CAR_TOKEN`, sem o prefixo `Bearer`. O POST da placa não envia `Authorization`; para consultar os dados, a aplicação tenta GET via `RestClient` com `Authorization: Bearer <token>` e usa Feign como fallback. Se os dois GETs falharem, solicita uma nova chave com o POST da placa, atualiza o token em memória e repete a consulta. Configure essa variável também no ambiente de produção (por exemplo, Render); o YAML não contém um token padrão.
 
 ## Docker e Render
 

@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -42,20 +43,23 @@ class BuscadorDadosCarroServiceTest {
     }
 
     @Test
-    void refreshesTokenAfterLookupFailureAndReusesItForNextPlate() {
+    void refreshesTokenAfterBothGetClientsFailAndReusesItForNextPlate() {
         DescricaoCarro descricaoCarro = new DescricaoCarro();
         DadosCarro dadosCarro = new DadosCarro();
         dadosCarro.setData(descricaoCarro);
 
-        when(buscadorDadosCarClient.buscarDadosCarPorChave("token-inicial", "Bearer token-inicial"))
+        when(buscadorDadosCarRestClient.buscarDadosCarPorChave("token-inicial", "token-inicial"))
                 .thenReturn(null);
+        when(buscadorDadosCarClient.buscarDadosCarPorChave(
+                "token-inicial",
+                "Bearer token-inicial"
+        )).thenReturn(null);
         when(buscadorDadosCarRestClient.buscarDadosCar(any()))
                 .thenReturn(PlacaChave.builder().status(true).id("token-atualizado").build());
-        when(buscadorDadosCarClient.buscarDadosCarPorChave(
+        when(buscadorDadosCarRestClient.buscarDadosCarPorChave(
                 "token-atualizado",
-                "Bearer token-atualizado"
-        ))
-                .thenReturn(dadosCarro);
+                "token-atualizado"
+        )).thenReturn(dadosCarro);
 
         assertSame(descricaoCarro, service.buscarDadosCarroPorPlaca("ABC-1234"));
         assertSame(descricaoCarro, service.buscarDadosCarroPorPlaca("XYZ-9876"));
@@ -63,10 +67,42 @@ class BuscadorDadosCarroServiceTest {
         verify(buscadorDadosCarRestClient).buscarDadosCar(
                 argThat(placa -> "ABC-1234".equals(placa.getPlaca()))
         );
-        verify(buscadorDadosCarClient, times(2)).buscarDadosCarPorChave(
+        verify(buscadorDadosCarClient).buscarDadosCarPorChave(
+                "token-inicial",
+                "Bearer token-inicial"
+        );
+        verify(buscadorDadosCarRestClient, times(2)).buscarDadosCarPorChave(
+                "token-atualizado",
+                "token-atualizado"
+        );
+        verify(buscadorDadosCarClient, never()).buscarDadosCarPorChave(
                 "token-atualizado",
                 "Bearer token-atualizado"
         );
+    }
+
+    @Test
+    void fallsBackToFeignWhenRestClientGetFails() {
+        DescricaoCarro descricaoCarro = new DescricaoCarro();
+        DadosCarro dadosCarro = new DadosCarro();
+        dadosCarro.setData(descricaoCarro);
+
+        when(buscadorDadosCarRestClient.buscarDadosCarPorChave(
+                "token-inicial",
+                "token-inicial"
+        )).thenThrow(new org.springframework.web.client.ResourceAccessException("connection failed"));
+        when(buscadorDadosCarClient.buscarDadosCarPorChave(
+                "token-inicial",
+                "Bearer token-inicial"
+        )).thenReturn(dadosCarro);
+
+        assertSame(descricaoCarro, service.buscarDadosCarroPorPlaca("ABC-1234"));
+
+        verify(buscadorDadosCarClient).buscarDadosCarPorChave(
+                "token-inicial",
+                "Bearer token-inicial"
+        );
+        verify(buscadorDadosCarRestClient, never()).buscarDadosCar(any());
     }
 
     @Test

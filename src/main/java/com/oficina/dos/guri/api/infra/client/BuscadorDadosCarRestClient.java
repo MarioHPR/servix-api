@@ -1,6 +1,7 @@
 package com.oficina.dos.guri.api.infra.client;
 
 import com.oficina.dos.guri.api.dto.PlacaDto;
+import com.oficina.dos.guri.api.infra.client.response.DadosCarro;
 import com.oficina.dos.guri.api.infra.client.response.PlacaChave;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -16,6 +17,15 @@ public class BuscadorDadosCarRestClient {
             @Value("${client.buscador-dados-car.url}") String url
     ) {
         this.restClient = RestClient.builder().baseUrl(url).build();
+    }
+
+    public DadosCarro buscarDadosCarPorChave(String chave, String token) {
+        return restClient.get()
+                .uri("/{chave}", chave)
+                .headers(headers -> headers.setBearerAuth(token))
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(DadosCarro.class);
     }
 
     public PlacaChave buscarDadosCar(PlacaDto placaDto) {
